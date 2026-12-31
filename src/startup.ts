@@ -30,6 +30,11 @@ export interface MainModuleDetection {
 function normalizePath(p: string): string {
   let out = p.replace(/\\/g, "/");
   out = out.replace(/\/+/g, "/");
+  // Handle UNC paths: fileURLToPath on Windows returns \\server\share\path
+  // which normalizes to //server/share/path. Treat this as /server/share/path.
+  if (out.startsWith("//") && out.length > 2) {
+    out = "/" + out.slice(2);
+  }
   if (out.length > 1 && out.endsWith("/")) {
     out = out.slice(0, -1);
   }

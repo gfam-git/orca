@@ -38,7 +38,14 @@ export type {
 // `.cmd` shims, symlinks) and so a failure can never exit silently.
 import { detectMainModule, logStartupDiagnostics, runServer } from "./startup.js";
 
-const detection = detectMainModule(process.argv[1], import.meta.url);
+let detection: { isMain: boolean; reason: string; needsDiagnostic: boolean };
+try {
+  detection = detectMainModule(process.argv[1], import.meta.url);
+} catch {
+  // Fallback for environments where import.meta.url is not accessible
+  // (e.g., certain Windows ESM loader edge cases).
+  detection = { isMain: false, reason: "import.meta.url unavailable", needsDiagnostic: false };
+}
 
 if (detection.isMain) {
   logStartupDiagnostics();

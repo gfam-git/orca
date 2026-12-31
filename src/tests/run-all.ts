@@ -32,10 +32,8 @@ for (const file of TEST_FILES) {
   const target = path.join(REPO_ROOT, file);
   console.log(`\n▶ ${file}`);
 
-  const tsxCmd = process.platform === "win32"
-    ? "node_modules/.bin/tsx.cmd"
-    : "tsx";
-  const result = spawnSync(tsxCmd, [target], {
+  const tsxCli = path.join(REPO_ROOT, "node_modules/tsx/dist/cli.mjs");
+  const result = spawnSync("node", [tsxCli, target], {
     cwd: REPO_ROOT,
     encoding: "utf8",
     stdio: ["inherit", "pipe", "pipe"],

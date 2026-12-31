@@ -138,8 +138,14 @@ export function detectMainModule(argv1: string | undefined, moduleUrl: string): 
   try {
     selfPath = fileURLToPath(moduleUrl);
   } catch {
-    // Already a filesystem path (defensive for non-`file:` import.meta.url).
-    selfPath = moduleUrl;
+    // `fileURLToPath` can throw on Windows for URLs without a drive letter
+    // (e.g. `file:///repo/dist/index.js` → not a valid Windows path).
+    // Fall back to stripping the `file://` prefix.
+    if (moduleUrl.startsWith("file://")) {
+      selfPath = moduleUrl.slice(7);
+    } else {
+      selfPath = moduleUrl;
+    }
   }
 
   const selfNorm = normalizePath(selfPath);

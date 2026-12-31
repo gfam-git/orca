@@ -72,7 +72,8 @@ async function test1(): Promise<void> {
   });
   const cmdMap = buildCommandMap(spec);
   assertEqual(cmdMap.users.name, 'users', 'resource name');
-  assertEqual(cmdMap.users.functions.get.name, 'get', 'function name');
+  // operationId "listUsers" starts with "list" → func = "list"
+  assertEqual(cmdMap.users.functions.list.name, 'list', 'function name');
 }
 
 // ──────────────────────────────────────────────
@@ -123,14 +124,11 @@ async function test4(): Promise<void> {
     },
   });
   const cmdMap = buildCommandMap(spec);
-  // Old greedy regex /{.*}\// would match "{userId}/posts/{postId}" as one
-  // and strip it, leaving only "users" as a segment.
-  // New non-greedy /\{[^/]*\}/g strips each placeholder independently:
-  // "/users/{userId}/posts/{postId}" -> "/users//posts//" -> segments: ["users", "posts"]
-  // segments.length >= 2, so resource = "users", second = "posts"
-  // second segment is not method, not resource, not starts with "{" -> func = "posts"
+  // After stripping: "users", "posts"
+  // segments[0] = "users", segments[1] = "posts"
+  // operationId "getPost" starts with "get" → func = "get"
   assertEqual(cmdMap.users.name, 'users', 'resource name');
-  assertEqual(cmdMap.users.functions.posts.name, 'posts', 'function name');
+  assertEqual(cmdMap.users.functions.get.name, 'get', 'function name');
 }
 
 // ──────────────────────────────────────────────
@@ -147,8 +145,9 @@ async function test5(): Promise<void> {
   const cmdMap = buildCommandMap(spec);
   // After stripping: "users", "posts", "comments"
   // segments[0] = "users", segments[1] = "posts"
+  // operationId "getComment" starts with "get" → func = "get"
   assertEqual(cmdMap.users.name, 'users', 'resource name');
-  assertEqual(cmdMap.users.functions.posts.name, 'posts', 'function name');
+  assertEqual(cmdMap.users.functions.get.name, 'get', 'function name');
 }
 
 // ──────────────────────────────────────────────
@@ -164,8 +163,9 @@ async function test6(): Promise<void> {
   });
   const cmdMap = buildCommandMap(spec);
   // {user_id} and {post-id} should be stripped correctly
+  // operationId "getPosts" starts with "get" → func = "get"
   assertEqual(cmdMap.users.name, 'users', 'resource name');
-  assertEqual(cmdMap.users.functions.posts.name, 'posts', 'function name');
+  assertEqual(cmdMap.users.functions.get.name, 'get', 'function name');
 }
 
 // ──────────────────────────────────────────────
@@ -200,8 +200,9 @@ async function test8(): Promise<void> {
   const cmdMap = buildCommandMap(spec);
   // After stripping: "api", "v1", "users"
   // segments[0] = "api", segments[1] = "v1"
+  // operationId "getUser" starts with "get" → func = "get"
   assertEqual(cmdMap.api.name, 'api', 'resource name');
-  assertEqual(cmdMap.api.functions.v1.name, 'v1', 'function name');
+  assertEqual(cmdMap.api.functions.get.name, 'get', 'function name');
 }
 
 // ──────────────────────────────────────────────
@@ -224,7 +225,7 @@ async function test9(): Promise<void> {
     },
   });
   const cmdMap = buildCommandMap(spec);
-  const postParams = cmdMap.users.functions.posts.params;
+  const postParams = cmdMap.users.functions.get.params;
   assertEqual(postParams.length, 3, 'param count');
   const paramNames = postParams.map((p: any) => p.name).sort();
   assertEqual(paramNames, ['postId', 'userId', 'verbose'], 'param names');
@@ -249,7 +250,7 @@ async function test10(): Promise<void> {
     },
   });
   const cmdMap = buildCommandMap(spec);
-  const parsed = parseCommand('users posts --userId 42 --postId 99');
+  const parsed = parseCommand('users get --userId 42 --postId 99');
   const resolved = resolveOperation(parsed, cmdMap, spec);
   assertEqual(resolved.path, '/users/42/posts/99', 'resolved path');
 }
@@ -346,8 +347,9 @@ async function test14(): Promise<void> {
   const cmdMap = buildCommandMap(spec);
   // After stripping: "org", "projects", "repos", "files", "content"
   // segments[0] = "org", segments[1] = "projects"
+  // operationId "getFileContent" starts with "get" → func = "get"
   assertEqual(cmdMap.org.name, 'org', 'resource name');
-  assertEqual(cmdMap.org.functions.projects.name, 'projects', 'function name');
+  assertEqual(cmdMap.org.functions.get.name, 'get', 'function name');
 }
 
 // ──────────────────────────────────────────────
@@ -391,7 +393,7 @@ async function test16(): Promise<void> {
 // ──────────────────────────────────────────────
 
 async function test17(): Promise<void> {
-  console.log('\nTest 17: Case sensitivity of path param names\n');
+  console.log('\nTest 17: Case sensitivity of path params\n');
   const spec = makeSpec({
     '/Users/{UserID}/Posts/{PostID}': {
       get: {
@@ -406,8 +408,9 @@ async function test17(): Promise<void> {
   });
   const cmdMap = buildCommandMap(spec);
   // After stripping: "Users", "Posts" -> lowercased: "users", "posts"
+  // operationId "getPosts" starts with "get" → func = "get"
   assertEqual(cmdMap.users.name, 'users', 'resource name');
-  assertEqual(cmdMap.users.functions.posts.name, 'posts', 'function name');
+  assertEqual(cmdMap.users.functions.get.name, 'get', 'function name');
 }
 
 // ──────────────────────────────────────────────
@@ -444,8 +447,8 @@ async function test19(): Promise<void> {
   const spec = makeSpec({
     '/users/{id}': {
       post: {
-        operationId: 'updateUser',
-        summary: 'Update user',
+        operationId: 'createUser',
+        summary: 'Create user',
         parameters: [
           { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
         ],
@@ -463,7 +466,7 @@ async function test19(): Promise<void> {
     },
   });
   const cmdMap = buildCommandMap(spec);
-  const parsed = parseCommand('users post --id 42 --name "John" --age 30');
+  const parsed = parseCommand('users create --id 42 --name "John" --age 30');
   const resolved = resolveOperation(parsed, cmdMap, spec);
   assertEqual(resolved.path, '/users/42', 'resolved path');
   assertEqual(resolved.body, { name: 'John', age: 30 }, 'body params');
@@ -503,7 +506,7 @@ async function test21(): Promise<void> {
   const spec = makeSpec({
     '/tabs/{tabId}/snapshot': {
       get: {
-        operationId: 'snapshotTab',
+        operationId: 'getTabSnapshot',
         summary: 'Get tab snapshot',
         tags: ['Content'],
       },
@@ -512,9 +515,9 @@ async function test21(): Promise<void> {
   const cmdMap = buildCommandMap(spec);
   // Tags=['Content'] should NOT override path-based resolution.
   // Path /tabs/{tabId}/snapshot → segments: ["tabs", "snapshot"]
-  // → resource = "tabs", func = "snapshot"
+  // operationId "getTabSnapshot" starts with "get" → func = "get"
   assertEqual(cmdMap.tabs.name, 'tabs', 'resource name');
-  assertEqual(cmdMap.tabs.functions.snapshot.name, 'snapshot', 'function name');
+  assertEqual(cmdMap.tabs.functions.get.name, 'get', 'function name');
 }
 
 // ──────────────────────────────────────────────
@@ -526,7 +529,7 @@ async function test22(): Promise<void> {
   const spec = makeSpec({
     '/sessions/{sessionId}/messages': {
       get: {
-        operationId: 'listMessages',
+        operationId: 'listSessionMessages',
         summary: 'List session messages',
         tags: ['Interaction'],
       },
@@ -535,9 +538,9 @@ async function test22(): Promise<void> {
   const cmdMap = buildCommandMap(spec);
   // Tags=['Interaction'] should NOT override path-based resolution.
   // Path /sessions/{sessionId}/messages → segments: ["sessions", "messages"]
-  // → resource = "sessions", func = "messages"
+  // operationId "listSessionMessages" starts with "list" → func = "list"
   assertEqual(cmdMap.sessions.name, 'sessions', 'resource name');
-  assertEqual(cmdMap.sessions.functions.messages.name, 'messages', 'function name');
+  assertEqual(cmdMap.sessions.functions.list.name, 'list', 'function name');
 }
 
 // ──────────────────────────────────────────────
@@ -557,9 +560,9 @@ async function test23(): Promise<void> {
   });
   const cmdMap = buildCommandMap(spec);
   // Tags=['Tabs'] coincidentally matches path segment "tabs", but path-based
-  // resolution should still win: resource = "tabs", func = "stats"
+  // resolution should still win: resource = "tabs", func = "get" (from operationId)
   assertEqual(cmdMap.tabs.name, 'tabs', 'resource name');
-  assertEqual(cmdMap.tabs.functions.stats.name, 'stats', 'function name');
+  assertEqual(cmdMap.tabs.functions.get.name, 'get', 'function name');
 }
 
 // ──────────────────────────────────────────────

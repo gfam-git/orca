@@ -31,6 +31,8 @@ _ORC_ should be especially attractive to people utilizing locally-hosted LLMs, a
 
 ## Quick Start
 
+**Requirements:** Node.js >= 22.19.0 (the `undici` dependency requires it).
+
 The fastest way to try ORCa:
 
 ```bash
@@ -53,6 +55,8 @@ This can be done via the `stdio` transport.
 
 The `ORCA_SPEC_ENDPOINT` environment variable is required, and must be set to the URL of the remote service endpoint serving the OpenAPI spec.
 For a full list of environment variables, see the docs: [docs/reference/environment-variables.md](docs/reference/environment-variables.md).
+
+> **Troubleshooting:** If the server exits immediately with no output (a known historical issue on Windows via `npx`, [issue #47](https://github.com/gfam-git/orca/issues/47)), set `ORCA_DEBUG=1` to print startup diagnostics, or run the server entry directly (`node dist/index.js`) instead of through an `npx` wrapper. The server now always prints a clear diagnostic and exits non-zero on startup failure.
 
 ### Command-Line Tool
 

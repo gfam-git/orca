@@ -7,7 +7,7 @@
 export interface OpenApiSpec {
   openapi?: string;
   info?: { title?: string; description?: string };
-  servers?: { url?: string }[];
+  servers?: (null | { url?: string })[];
   paths?: Record<string, Record<string, OpenApiOperation>>;
   components?: { schemas?: Record<string, OpenApiSchema> };
 }
@@ -21,6 +21,7 @@ interface OpenApiOperation {
   requestBody?: OpenApiRequestBody;
   responses?: Record<string, OpenApiResponseBody>;
   "x-method-type"?: string;
+  servers?: { url?: string }[];
 }
 
 interface OpenApiParam {

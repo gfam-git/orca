@@ -26,7 +26,7 @@ import {
 interface OpenApiSpec {
   openapi?: string;
   info?: { title?: string; description?: string };
-  servers?: { url?: string }[];
+  servers?: (null | { url?: string })[];
   paths?: Record<string, Record<string, OpenApiOperation>>;
   components?: { schemas?: Record<string, OpenApiSchema>; securitySchemes?: Record<string, SecurityScheme> };
 }
@@ -540,8 +540,16 @@ function resolveResourceAndFunction(
   method: string,
   operation: OpenApiOperation
 ): { resource: string; func: string } {
-  // Path-based resolution first (most accurate for OpenAPI paths with parameters)
-  // Normalize path: remove path params like {tabId}, split by /
+  const tags = operation.tags || [];
+  const operationId = operation.operationId || "";
+
+  // Step 1: Derive function name from operationId (highest priority)
+  let funcFromOpId: string | null = null;
+  if (operationId) {
+    funcFromOpId = deriveFunctionName(operationId, method, "");
+  }
+
+  // Step 2: Path-based resolution for resource and function
   const segments = pathTemplate
     .replace(/\{[^/]*\}/g, "")
     .split("/")
@@ -550,33 +558,35 @@ function resolveResourceAndFunction(
   if (segments.length >= 2) {
     const resource = segments[0].toLowerCase();
     const secondSegment = segments[1].toLowerCase();
+    const methodLower = method.toLowerCase();
 
     // Check if second segment is a method name, matches the resource, or is a path placeholder
-    const methodLower = method.toLowerCase();
     if (secondSegment === methodLower || secondSegment === resource || secondSegment.startsWith("{")) {
-      // Use method as function name
-      return { resource, func: methodLower };
+      // Use operationId-derived function if available, otherwise use method
+      const func = funcFromOpId || methodLower;
+      return { resource, func };
     }
 
-    // Use second segment as function name
-    return { resource, func: secondSegment };
-  }
-
-  // Single segment path: resource is the segment, function is the method
-  if (segments.length === 1) {
-    return { resource: segments[0].toLowerCase(), func: method.toLowerCase() };
-  }
-
-  // Fall back to tags for path-less or single-segment paths
-  const tags = operation.tags || [];
-  if (tags.length > 0) {
-    const resource = tags[0].toLowerCase();
-    const operationId = operation.operationId || "";
-    const func = deriveFunctionName(operationId, method, resource);
+    // Use second segment as function name (operationId still takes priority if available)
+    const func = funcFromOpId || secondSegment;
     return { resource, func };
   }
 
-  // Default
+  // Single segment path: resource is the segment
+  if (segments.length === 1) {
+    const resource = segments[0].toLowerCase();
+    const func = funcFromOpId || method.toLowerCase();
+    return { resource, func };
+  }
+
+  // Step 3: Fall back to tags for path-less paths
+  if (tags.length > 0) {
+    const resource = tags[0].toLowerCase();
+    const func = funcFromOpId || deriveFunctionName(operationId, method, resource);
+    return { resource, func };
+  }
+
+  // Step 4: Default
   return { resource: "default", func: method.toLowerCase() };
 }
 
@@ -592,7 +602,7 @@ function deriveFunctionName(
   const methodLower = method.toLowerCase();
 
   // If operationId starts with the resource name, use the method
-  if (operationId.toLowerCase().startsWith(resource)) {
+  if (resource && operationId.toLowerCase().startsWith(resource)) {
     return methodLower;
   }
 
@@ -992,12 +1002,22 @@ function findPathTemplate(spec: OpenApiSpec, resource: string, func: string): [s
         if (segments[0] === resource) {
           const secondSegment = segments[1];
 
+          // Check path-based match, operationId-based match, or method match
           if (secondSegment === func || secondSegment === methodLower) {
             return [pathTemplate, method.toUpperCase()];
           }
+          // Also check if operationId-derived function matches
+          const derivedFunc = deriveFunctionName(operationId, method, resource);
+          if (derivedFunc === func) {
+            return [pathTemplate, method.toUpperCase()];
+          }
         }
-      } else if (segments.length === 1 && segments[0] === resource && func === methodLower) {
-        return [pathTemplate, method.toUpperCase()];
+      } else if (segments.length === 1 && segments[0] === resource) {
+        // Check operationId-derived function, then method
+        const derivedFunc = deriveFunctionName(operationId, method, resource);
+        if (derivedFunc === func || methodLower === func) {
+          return [pathTemplate, method.toUpperCase()];
+        }
       }
     }
   }

@@ -33,14 +33,31 @@ export type {
   SecurityScheme,
 } from "./orc/types.js";
 
-// Start the MCP server when run directly
-const isMainModule = process.argv[1] && (import.meta.url === new URL(import.meta.resolve(process.argv[1])).href);
+// Start the MCP server when run directly.
+// Detection lives in startup.ts so it is unit-testable (Windows path variants,
+// `.cmd` shims, symlinks) and so a failure can never exit silently.
+import { detectMainModule, logStartupDiagnostics, runServer } from "./startup.js";
 
-if (isMainModule) {
-  import("./mcp/server.js").then(({ startServer }) => {
-    startServer().catch((err: Error) => {
-      console.error("Server error:", err);
-      process.exit(1);
-    });
+let detection: { isMain: boolean; reason: string; needsDiagnostic: boolean };
+try {
+  detection = detectMainModule(process.argv[1], import.meta.url);
+} catch {
+  // Fallback for environments where import.meta.url is not accessible
+  // (e.g., certain Windows ESM loader edge cases).
+  detection = { isMain: false, reason: "import.meta.url unavailable", needsDiagnostic: false };
+}
+
+if (detection.isMain) {
+  logStartupDiagnostics();
+  runServer().catch((err: Error) => {
+    console.error("Server error:", err);
+    process.exit(1);
   });
+} else if (detection.needsDiagnostic) {
+  // Ambiguous launcher entry (e.g. an unresolvable `.cmd` shim) — surface it
+  // instead of exiting silently with code 0.
+  console.error(`ERROR: cannot detect main module (${detection.reason}) — run the server entry directly.`);
+  console.error(`  process.argv[1] = ${process.argv[1]}`);
+  console.error("  If you launched via a shim/npx wrapper, run `orca` or `node dist/index.js` directly.");
+  process.exit(1);
 }

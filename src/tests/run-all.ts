@@ -32,7 +32,7 @@ for (const file of TEST_FILES) {
   const target = path.join(REPO_ROOT, file);
   console.log(`\n▶ ${file}`);
 
-  const result = spawnSync("npx", ["tsx", target], {
+  const result = spawnSync("tsx", [target], {
     cwd: REPO_ROOT,
     encoding: "utf8",
     stdio: ["inherit", "pipe", "pipe"],

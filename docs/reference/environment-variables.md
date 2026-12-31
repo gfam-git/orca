@@ -57,6 +57,34 @@ WARNING: ORCA_SERVICE_BASE_URL is not a valid URL: <value>
 
 ---
 
+### ORCA_DEBUG
+
+| Property | Value |
+| --- | --- |
+| **Required** | No |
+| **Default** | Off |
+| **Description** | Enables startup diagnostics on stderr. When set to `1` or `true`, ORCa prints the package version, Node version, platform, the entry path (`process.argv[1]`), and whether `ORCA_SPEC_ENDPOINT` / `ORCA_SERVICE_BASE_URL` are configured (values are never printed — only a configured/not-set status). Useful for diagnosing silent crashes and launcher/shim issues (e.g. on Windows via `npx`). |
+| **Valid values** | `1`, `true` (any other value or unset = off) |
+| **Example** | `export ORCA_DEBUG=1` |
+
+```bash
+export ORCA_SPEC_ENDPOINT=https://api.example.com/spec
+export ORCA_DEBUG=1
+orca
+```
+
+**Output when enabled:**
+```
+[ORCa debug] version: 1.1.1
+[ORCa debug] node: v22.19.0
+[ORCa debug] platform: win32
+[ORCa debug] entry: C:\...\dist\index.js
+[ORCa debug] ORCA_SPEC_ENDPOINT: configured
+[ORCa debug] ORCA_SERVICE_BASE_URL: not set (falls back to spec endpoint)
+```
+
+---
+
 ## Authentication Variables
 
 Authentication configuration follows a two-tier priority system:
@@ -351,6 +379,7 @@ When a request is executed, auth headers are injected into the request headers o
 | `ORCA_AUTH_APIKEY_IN` | No | `header` | API key injection location |
 | `ORCA_EXCLUDE_TAGS` | No | None | Comma-delimited tag names to exclude from the command map |
 | `ORCA_API_ROOT` | No | None | Leading path segment to strip from spec paths (e.g. `/v1`) |
+| `ORCA_DEBUG` | No | Off | Enable startup diagnostics on stderr (`1`/`true`) |
 
 *Required when overriding spec inference.
 

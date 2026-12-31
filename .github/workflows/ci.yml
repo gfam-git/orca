@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    name: build & test (ubuntu-latest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - run: npm test
+
+      - name: Startup smoke test — must fail loudly, never silently (GH #47)
+        shell: bash
+        run: |
+          set +e
+          output=$(node dist/index.js 2>&1)
+          rc=$?
+          set -e
+          echo "$output"
+          if [ "$rc" -eq 0 ]; then
+            echo "::error::Expected non-zero exit when ORCA_SPEC_ENDPOINT is unset"
+            exit 1
+          fi
+          if ! echo "$output" | grep -q "ORCA_SPEC_ENDPOINT"; then
+            echo "::error::Expected a stderr diagnostic naming ORCA_SPEC_ENDPOINT"
+            exit 1
+          fi
+          echo "OK: startup fails loudly with a clear diagnostic"
+
+  windows:
+    name: build & test (windows-latest)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - run: npm test
+
+      - name: Startup smoke test — must fail loudly, never silently (GH #47)
+        shell: pwsh
+        run: |
+          $out = node dist/index.js 2>&1 | Out-String
+          $rc = $LASTEXITCODE
+          Write-Host $out
+          if ($rc -eq 0) {
+            Write-Host "Expected non-zero exit when ORCA_SPEC_ENDPOINT is unset"
+            exit 1
+          }
+          if ($out -notmatch "ORCA_SPEC_ENDPOINT") {
+            Write-Host "Expected a stderr diagnostic naming ORCA_SPEC_ENDPOINT"
+            exit 1
+          }
+          Write-Host "OK: startup fails loudly with a clear diagnostic"

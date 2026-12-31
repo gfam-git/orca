@@ -25,7 +25,9 @@ Finally, create a PR in Github to merge your branch into `main`. PR guidelines a
 1. **Create a feature branch** from `main` using the naming convention above.
 2. **Perform development work** while keeping documentation up-to-date.
 3. **Run locally** with `npm run dev` to test changes before building.
-4. **Write/update automated tests** in `src/tests/` and execute them alongside regression tests.
+4. **Write/update automated tests** in `src/tests/` and execute them with `npm test`
+   (run `npm run build` first — the startup suite exercises the compiled entry).
+   Regression-test the rest of the suite alongside your changes.
 5. **Validate test output** and resolve any bugs introduced.
 6. **Build the project** with `npm run build` and resolve any build errors.
 7. **Verify the compiled build** via `npm run start`.

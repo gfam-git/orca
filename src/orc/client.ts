@@ -26,7 +26,7 @@ import {
 interface OpenApiSpec {
   openapi?: string;
   info?: { title?: string; description?: string };
-  servers?: { url?: string }[];
+  servers?: (null | { url?: string })[];
   paths?: Record<string, Record<string, OpenApiOperation>>;
   components?: { schemas?: Record<string, OpenApiSchema>; securitySchemes?: Record<string, SecurityScheme> };
 }
